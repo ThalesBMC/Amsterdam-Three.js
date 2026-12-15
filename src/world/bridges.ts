@@ -320,10 +320,10 @@ export function buildCanalBridges(
       for (let b = 0; b < bikesOnSide; b++) {
         const bt = 0.22 + rand() * 0.56
         const bx = THREE.MathUtils.lerp(-spanHalf, spanHalf, bt)
-        const by =
-          (1 - bt) * (1 - bt) * (QUAY_HEIGHT + 0.2) +
-          2 * (1 - bt) * bt * (deckPeak + 1.45) +
-          bt * bt * (QUAY_HEIGHT + 0.2) + 0.04
+        const y0 = QUAY_HEIGHT + 0.2
+        const y1 = deckPeak + 1.45
+        const by = (1 - bt) * (1 - bt) * y0 + 2 * (1 - bt) * bt * y1 + bt * bt * y0 + 0.065
+        const bSlope = Math.atan2((1 - 2 * bt) * (y1 - y0), spanHalf)
         const bike = buildDutchBicycle(
           bikeColors[Math.floor(rand() * bikeColors.length)],
           railingMat,
@@ -331,7 +331,8 @@ export function buildCanalBridges(
           rand() > 0.45
         )
         bike.position.set(bx, by, rz - zSide * 0.26)
-        bike.rotation.y = (rand() - 0.5) * 0.22
+        bike.rotation.y = (rand() - 0.5) * 0.16
+        bike.rotation.z = bSlope
         bike.rotation.x = zSide * 0.1
         bridge.add(bike)
       }

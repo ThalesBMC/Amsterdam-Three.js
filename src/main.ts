@@ -500,6 +500,7 @@ async function boot() {
       if (elapsed >= 6.2 && elapsed - dt < 6.2 && targetNight === 0) toggleWorld()
       if (elapsed >= 12.0 && elapsed - dt < 12.0) {
         cameraMode = 1
+        ui.syncCamera(CAMERA_LABELS[cameraMode])
         targetLookYaw = 0
         targetLookPitch = -0.02
       }
@@ -648,7 +649,8 @@ async function boot() {
   }
 
   if (stepMode) {
-    document.body.classList.remove('help')
+    // Keep the live dark-frosted website HUD visible so viewers immediately see it's a REAL interactive site, not AI video!
+    document.body.classList.add('help')
     cinematicTour = false
     autopilot = true
     ;(window as unknown as { __STEP_FRAME?: (dt: number) => void; __READY?: boolean }).__STEP_FRAME =

@@ -42,6 +42,8 @@ export interface BridgeCyclist {
   lead: CyclistParts
   companion: CyclistParts
   hasCompanion: boolean
+  companionBackOffset: number
+  companionSideOffset: number
   pedalPhase: number
 }
 
@@ -396,11 +398,11 @@ export function buildLivingCanal(
   for (let i = 0; i < bridgeZs.length; i++) {
     const bz = bridgeZs[i]
     const cyc = new THREE.Group()
+    cyc.position.set(canalCenterX(bz), 0, bz)
+    cyc.rotation.y = canalYawAt(bz)
 
     const lead = buildCyclistModel(i)
     const companion = buildCyclistModel(i + 3)
-    // Companion rides slightly behind & beside the lead cyclist (classic Amsterdam pair!)
-    companion.root.position.set(-1.75, 0, 0.72)
     const hasCompanion = i % 2 === 1
     companion.root.visible = hasCompanion
 
@@ -408,9 +410,7 @@ export function buildLivingCanal(
     cyc.add(companion.root)
 
     const dir = i % 2 === 0 ? 1 : -1
-    cyc.rotation.y = dir === 1 ? 0 : Math.PI
     const startX = (rand() - 0.5) * 18
-    cyc.position.set(startX, QUAY_HEIGHT + 2.5, bz + (dir === 1 ? 1.1 : -1.1))
     group.add(cyc)
 
     cyclists.push({
@@ -422,6 +422,8 @@ export function buildLivingCanal(
       lead,
       companion,
       hasCompanion,
+      companionBackOffset: 1.75,
+      companionSideOffset: 0.72,
       pedalPhase: rand() * Math.PI * 2,
     })
   }
@@ -629,6 +631,20 @@ export function buildLivingCanal(
 
   const spanHalf = CANAL_HALF_WIDTH + 1.2
   const deckPeak = 4.65
+  const deckY0 = QUAY_HEIGHT + 0.2
+  const deckY1 = deckPeak + 1.45
+
+  // Exact bridge deck surface height + tangent slope at any local X along the arch
+  const sampleBridgeDeck = (lx: number): { y: number; slope: number } => {
+    if (lx <= -spanHalf || lx >= spanHalf) {
+      return { y: deckY0 + 0.06, slope: 0 }
+    }
+    const t = (lx + spanHalf) / (spanHalf * 2)
+    const y = (1 - t) * (1 - t) * deckY0 + 2 * (1 - t) * t * deckY1 + t * t * deckY0
+    const slope = Math.atan2((1 - 2 * t) * (deckY1 - deckY0), spanHalf)
+    // +0.065 clears the 0.03 bridge bevel + tire bottom so wheels roll cleanly ON TOP of the deck
+    return { y: y + 0.065, slope }
+  }
 
   return {
     group,
@@ -657,7 +673,7 @@ export function buildLivingCanal(
         b.group.rotation.x = Math.cos(elapsed * 1.9 + b.phase) * 0.014
       }
 
-      // Update cyclists on curved bridges — respawn with fresh colors, direction & 1-or-2 riders every pass!
+      // Update cyclists on curved bridges — each rider independently follows the exact bridge arch & slope!
       for (const c of cyclists) {
         const prevX = c.x
         c.x += c.dir * c.speed * dt
@@ -668,7 +684,8 @@ export function buildLivingCanal(
           c.speed = 2.9 + rand() * 1.7
           c.hasCompanion = rand() < 0.48
           c.companion.root.visible = c.hasCompanion
-          c.companion.root.position.set(-1.45 - rand() * 0.75, 0, (rand() > 0.5 ? 1 : -1) * 0.68)
+          c.companionBackOffset = 1.45 + rand() * 0.75
+          c.companionSideOffset = (rand() > 0.5 ? 1 : -1) * 0.68
           recolorCyclist(c.lead)
           recolorCyclist(c.companion)
         }
@@ -677,20 +694,21 @@ export function buildLivingCanal(
           bellTrigger = true
         }
 
-        const t = THREE.MathUtils.clamp((c.x + spanHalf) / (spanHalf * 2), 0, 1)
-        const deckY =
-          (1 - t) * (1 - t) * (QUAY_HEIGHT + 0.2) +
-          2 * (1 - t) * t * (deckPeak + 1.45) +
-          t * t * (QUAY_HEIGHT + 0.2)
-        const bcx = canalCenterX(c.bridgeZ)
-        const byaw = canalYawAt(c.bridgeZ)
         const localZ = c.dir === 1 ? 1.05 : -1.05
-        c.group.position.set(
-          bcx + c.x * Math.cos(byaw) + localZ * Math.sin(byaw),
-          deckY + 0.04,
-          c.bridgeZ - c.x * Math.sin(byaw) + localZ * Math.cos(byaw)
-        )
-        c.group.rotation.y = byaw + (c.dir === 1 ? 0 : Math.PI)
+        const riderYaw = c.dir === 1 ? 0 : Math.PI
+
+        const leadSample = sampleBridgeDeck(c.x)
+        c.lead.root.position.set(c.x, leadSample.y, localZ)
+        c.lead.root.rotation.y = riderYaw
+        c.lead.root.rotation.z = c.dir === 1 ? leadSample.slope : -leadSample.slope
+
+        if (c.hasCompanion) {
+          const compX = c.x - c.dir * c.companionBackOffset
+          const compSample = sampleBridgeDeck(compX)
+          c.companion.root.position.set(compX, compSample.y, localZ + c.companionSideOffset)
+          c.companion.root.rotation.y = riderYaw
+          c.companion.root.rotation.z = c.dir === 1 ? compSample.slope : -compSample.slope
+        }
 
         // Spin spoked wheels + smooth pedaling legs + fluttering wool scarf on lead & companion!
         const wheelSpin = (c.speed * dt) / 0.32
