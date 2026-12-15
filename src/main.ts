@@ -98,7 +98,6 @@ async function boot() {
         ui.syncTour(false)
         cycleCamera()
       },
-      onSetReflection: (planar) => setReflection(planar),
       onToggleAudio: () => toggleAudio(),
       onHorn: () => triggerHorn(),
     },
@@ -225,7 +224,6 @@ async function boot() {
     usePlanar = planar
     dayWorld.water.material.uniforms.uUsePlanar.value = planar ? 1.0 : 0.0
     nightWorld.water.material.uniforms.uUsePlanar.value = planar ? 1.0 : 0.0
-    ui.syncReflection(planar)
   }
 
   function toggleAudio() {
@@ -342,7 +340,6 @@ async function boot() {
   ui.syncRain(false)
   ui.syncTour(cinematicTour)
   ui.syncCamera(CAMERA_LABELS[cameraMode])
-  ui.syncReflection(usePlanar)
   ui.setProgress(100, 'Amsterdam · Ready')
   ui.setReady()
 

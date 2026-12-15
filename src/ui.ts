@@ -4,7 +4,6 @@ export interface UIHandlers {
   onToggleRain: () => void
   onToggleTour: () => void
   onToggleCamera: () => void
-  onSetReflection: (planar: boolean) => void
   onToggleAudio: () => void
   onHorn: () => void
 }
@@ -21,8 +20,6 @@ export class GrachtUI {
   private tourLabel = document.getElementById('tour-label')!
   private camLabel = document.getElementById('cam-label')!
   private audioLabel = document.getElementById('audio-label')!
-  private planarBtn = document.getElementById('btn-planar')!
-  private fastBtn = document.getElementById('btn-fast')!
   private perfEl = document.getElementById('perf-hud')!
 
   private dateTimer: number | null = null
@@ -39,8 +36,6 @@ export class GrachtUI {
     document.getElementById('btn-camera')!.addEventListener('click', handlers.onToggleCamera)
     document.getElementById('btn-audio')!.addEventListener('click', handlers.onToggleAudio)
     document.getElementById('btn-horn')!.addEventListener('click', handlers.onHorn)
-    this.planarBtn.addEventListener('click', () => handlers.onSetReflection(true))
-    this.fastBtn.addEventListener('click', () => handlers.onSetReflection(false))
 
     if (showPerf) {
       this.perfEl.classList.remove('hidden')
@@ -88,11 +83,6 @@ export class GrachtUI {
 
   public syncCamera(label: string): void {
     this.camLabel.textContent = label
-  }
-
-  public syncReflection(planar: boolean): void {
-    this.planarBtn.setAttribute('aria-pressed', String(planar))
-    this.fastBtn.setAttribute('aria-pressed', String(!planar))
   }
 
   public syncAudio(muted: boolean): void {
