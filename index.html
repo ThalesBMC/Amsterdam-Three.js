@@ -32,25 +32,31 @@
       <span id="era">KONINGSDAG</span>
     </div>
 
-    <!-- Top-right Segmented Reflection Toggle (tokyo-platform style) -->
-    <div id="reflections">
-      <span>Water reflections</span>
-      <div class="methods" role="group" aria-label="Water reflection method">
-        <button id="btn-planar" type="button" aria-pressed="true">Planar</button>
-        <button id="btn-fast" type="button" aria-pressed="false">Fast</button>
+    <!-- Top-right Segmented Reflection Toggle + Author Signature -->
+    <div id="top-right">
+      <a id="author-link" href="https://github.com/ThalesBMC/Amsterdam-Three.js" target="_blank" rel="noopener noreferrer">
+        by Thales · GitHub ↗
+      </a>
+      <div id="reflections">
+        <span>Water</span>
+        <div class="methods" role="group" aria-label="Water reflection method">
+          <button id="btn-planar" type="button" aria-pressed="true">Planar</button>
+          <button id="btn-fast" type="button" aria-pressed="false">Fast</button>
+        </div>
       </div>
     </div>
 
     <!-- Bottom Cinema Guide Bar (toggleable with H) -->
     <div id="guide">
       <span class="guide-item"><span class="mouse-icon" aria-hidden="true"></span>Look</span>
-      <span class="guide-item"><kbd>WASD</kbd>Steer</span>
       <button id="btn-world" class="guide-btn accent" type="button"><kbd>T</kbd><span id="world-toggle-label">Van Gogh Night</span></button>
-      <button id="btn-pilot" class="guide-btn" type="button"><kbd>P</kbd><span id="pilot-label">Autopilot</span></button>
+      <button id="btn-rain" class="guide-btn" type="button"><kbd>R</kbd><span id="rain-label">Rain</span></button>
+      <button id="btn-tour" class="guide-btn" type="button"><kbd>G</kbd><span id="tour-label">Auto-Tour</span></button>
       <button id="btn-camera" class="guide-btn" type="button"><kbd>C</kbd><span id="cam-label">Bow</span></button>
       <button id="btn-horn" class="guide-btn" type="button"><kbd>Space</kbd>Horn</button>
+      <button id="btn-postcard" class="guide-btn" type="button"><kbd>S</kbd>Postcard</button>
       <button id="btn-audio" class="guide-btn" type="button"><kbd>M</kbd><span id="audio-label">Sound</span></button>
-      <span class="guide-item dim"><kbd>H</kbd>Hide UI</span>
+      <span class="guide-item dim"><kbd>H</kbd>Hide</span>
     </div>
 
     <!-- Optional Perf HUD (?perf=1) -->

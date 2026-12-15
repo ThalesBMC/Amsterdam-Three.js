@@ -7,6 +7,7 @@ export class GrachtAudio {
   private master: GainNode | null = null
   private dayGain: GainNode | null = null
   private nightGain: GainNode | null = null
+  private rainGain: GainNode | null = null
   private muted = false
   private started = false
   private nightBlend = 0
@@ -79,6 +80,24 @@ export class GrachtAudio {
     this.nightGain.gain.value = 0.0
     this.nightGain.connect(this.master)
 
+    // Cozy procedural rain-on-canal-water patter layer (fades in smoothly when Rain 'R' is active!)
+    const rainSrc = this.ctx.createBufferSource()
+    rainSrc.buffer = noiseBuf
+    rainSrc.loop = true
+    const rainFilter = this.ctx.createBiquadFilter()
+    rainFilter.type = 'highpass'
+    rainFilter.frequency.value = 1150
+    const rainSoft = this.ctx.createBiquadFilter()
+    rainSoft.type = 'lowpass'
+    rainSoft.frequency.value = 4400
+    this.rainGain = this.ctx.createGain()
+    this.rainGain.gain.value = 0.0001
+    rainSrc.connect(rainFilter)
+    rainFilter.connect(rainSoft)
+    rainSoft.connect(this.rainGain)
+    this.rainGain.connect(this.master)
+    rainSrc.start()
+
     // Subtle warm sunlit air drone for Day (Koningsdag)
     const airOsc = this.ctx.createOscillator()
     airOsc.type = 'sine'
@@ -118,12 +137,15 @@ export class GrachtAudio {
     return this.muted
   }
 
-  public update(dt: number, nightProgress: number): void {
+  public update(dt: number, nightProgress: number, rainLevel = 0): void {
     if (!this.ctx || !this.started || !this.dayGain || !this.nightGain) return
     this.nightBlend = nightProgress
     const now = this.ctx.currentTime
     this.dayGain.gain.setTargetAtTime(1 - nightProgress, now, 0.12)
     this.nightGain.gain.setTargetAtTime(nightProgress, now, 0.12)
+    if (this.rainGain) {
+      this.rainGain.gain.setTargetAtTime(rainLevel > 0.01 ? rainLevel * 0.36 : 0.0001, now, 0.25)
+    }
 
     // Gentle impressionist piano/celesta notes in Van Gogh Night mode!
     if (nightProgress > 0.35 && !this.muted) {
@@ -201,8 +223,8 @@ export class GrachtAudio {
     }
   }
 
-  // Friendly classic brass boat horn (Spacebar)
-  public playHorn(): void {
+  // Friendly classic brass boat horn (Spacebar) + optional distant boat reply & playful duck quacks!
+  public playHorn(replyFromOtherBoat = true, quackDucks = true): void {
     if (!this.ctx || !this.master || this.muted) return
     const now = this.ctx.currentTime
     const freqs = [246.94, 311.13] // Warm brass major third!
@@ -228,6 +250,54 @@ export class GrachtAudio {
       g.connect(this.master)
       osc.start(now)
       osc.stop(now + 0.75)
+    }
+
+    // Playful Amsterdam Mallard duck quack-quack response!
+    if (quackDucks) {
+      for (const delay of [0.22, 0.42]) {
+        const t = now + delay
+        const qOsc = this.ctx.createOscillator()
+        qOsc.type = 'sawtooth'
+        qOsc.frequency.setValueAtTime(520, t)
+        qOsc.frequency.exponentialRampToValueAtTime(340, t + 0.13)
+        const qFlt = this.ctx.createBiquadFilter()
+        qFlt.type = 'bandpass'
+        qFlt.frequency.setValueAtTime(1100, t)
+        qFlt.Q.value = 3.2
+        const qGain = this.ctx.createGain()
+        qGain.gain.setValueAtTime(0.0001, t)
+        qGain.gain.linearRampToValueAtTime(0.04, t + 0.02)
+        qGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14)
+        qOsc.connect(qFlt)
+        qFlt.connect(qGain)
+        qGain.connect(this.master)
+        qOsc.start(t)
+        qOsc.stop(t + 0.16)
+      }
+    }
+
+    // Distant passing canal cruiser answers back with a warm baritone toot-toot!
+    if (replyFromOtherBoat) {
+      for (const delay of [0.85, 1.18]) {
+        const t = now + delay
+        for (const f of [185.0, 233.08]) {
+          const rOsc = this.ctx.createOscillator()
+          rOsc.type = 'sawtooth'
+          rOsc.frequency.setValueAtTime(f, t)
+          const rFlt = this.ctx.createBiquadFilter()
+          rFlt.type = 'lowpass'
+          rFlt.frequency.value = 420
+          const rGain = this.ctx.createGain()
+          rGain.gain.setValueAtTime(0.0001, t)
+          rGain.gain.linearRampToValueAtTime(0.032, t + 0.04)
+          rGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24)
+          rOsc.connect(rFlt)
+          rFlt.connect(rGain)
+          rGain.connect(this.master)
+          rOsc.start(t)
+          rOsc.stop(t + 0.26)
+        }
+      }
     }
   }
 

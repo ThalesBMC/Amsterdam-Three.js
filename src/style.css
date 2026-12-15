@@ -184,11 +184,50 @@ body.boarded.help #date {
   letter-spacing: 0.22em;
 }
 
-/* Shared Dark Frosted Panel (high contrast over ANY sky!) */
+/* Top-Right Container (Author Badge + Reflections Toggle) */
+#top-right {
+  position: fixed;
+  top: max(22px, env(safe-area-inset-top));
+  right: max(24px, env(safe-area-inset-right));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease, visibility 0s 0.3s;
+}
+
+body.boarded.help #top-right,
+body.boarded.help #guide {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+#author-link {
+  padding: 8px 13px;
+  border-radius: 7px;
+  background: rgba(13, 18, 24, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: rgba(246, 243, 237, 0.82);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  text-decoration: none;
+  letter-spacing: 0.04em;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+
+#author-link:hover {
+  color: #ffce91;
+  border-color: rgba(255, 206, 145, 0.55);
+}
+
+/* Shared Dark Frosted Panel */
 #reflections,
 #guide {
-  position: fixed;
-  z-index: 20;
   background: rgba(13, 18, 24, 0.84);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 7px;
@@ -198,26 +237,22 @@ body.boarded.help #date {
   font-size: 12px;
   letter-spacing: 0.04em;
   white-space: nowrap;
+}
+
+#guide {
+  position: fixed;
+  z-index: 20;
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.3s ease, visibility 0s 0.3s;
 }
 
-body.boarded.help #reflections,
-body.boarded.help #guide {
-  opacity: 1;
-  visibility: visible;
-  transition-delay: 0s;
-}
-
 /* Top-Right Reflections Segmented Toggle */
 #reflections {
-  top: max(22px, env(safe-area-inset-top));
-  right: max(24px, env(safe-area-inset-right));
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 6px 8px 6px 13px;
+  gap: 10px;
+  padding: 5px 7px 5px 12px;
   color: #e9ebe6;
 }
 

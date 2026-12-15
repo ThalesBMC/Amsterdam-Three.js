@@ -25,6 +25,7 @@ export function createCanalWater(
       uBoatSpeed: { value: 2.5 },
       uUsePlanar: { value: 1.0 },
       uIsNight: { value: isNight ? 1.0 : 0.0 },
+      uRain: { value: 0.0 },
       uSunDir: { value: new THREE.Vector3(-0.28, 0.24, -0.92).normalize() },
     },
     vertexShader: /* glsl */ `
@@ -51,10 +52,36 @@ export function createCanalWater(
       uniform float uBoatSpeed;
       uniform float uUsePlanar;
       uniform float uIsNight;
+      uniform float uRain;
       uniform vec3 uSunDir;
 
       varying vec3 vWorldPos;
       varying vec2 vUv;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      // Procedural expanding concentric raindrop rings on the canal surface!
+      vec2 rainRipples(vec2 p, float t) {
+        vec2 total = vec2(0.0);
+        for (int layer = 0; layer < 2; layer++) {
+          float scale = layer == 0 ? 0.65 : 1.15;
+          vec2 uv = p * scale;
+          vec2 id = floor(uv);
+          vec2 f = fract(uv) - 0.5;
+          float rnd = hash21(id + float(layer) * 31.7);
+          float age = fract(t * (0.72 + rnd * 0.45) + rnd);
+          vec2 center = (vec2(hash21(id + 7.1), hash21(id + 19.3)) - 0.5) * 0.6;
+          vec2 d = f - center;
+          float r = length(d);
+          float ring = sin((r - age * 0.48) * 36.0) * exp(-abs(r - age * 0.48) * 14.0) * (1.0 - age);
+          total += normalize(d + 0.0001) * ring;
+        }
+        return total;
+      }
 
       void main() {
         vec3 viewVec = cameraPosition - vWorldPos;
@@ -67,6 +94,12 @@ export function createCanalWater(
         vec3 n1 = texture2D(uNormalMap, uv1).xyz * 2.0 - 1.0;
         vec3 n2 = texture2D(uNormalMap, uv2).xyz * 2.0 - 1.0;
         vec2 ripple = (n1.xy * 0.6 + n2.xy * 0.4);
+
+        // Expanding concentric Amsterdam raindrop ripples when Rain (R) is active!
+        if (uRain > 0.01) {
+          vec2 rainR = rainRipples(vWorldPos.xz, uTime);
+          ripple += rainR * 0.42 * uRain;
+        }
 
         // Dynamic V-shaped Kelvin wake trailing behind the player's sloep!
         vec2 rel = vWorldPos.xz - uBoatPos.xz;

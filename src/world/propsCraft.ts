@@ -156,6 +156,31 @@ export function createOrnateLamp(isNight: boolean): THREE.Group {
     halo.position.y = 4.46
     halo.scale.set(2.35, 2.35, 1)
     group.add(halo)
+
+    // Soft warm downward volumetric light cone pooling onto the wet cobblestone quay!
+    const coneMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          float falloff = pow(vUv.y, 1.8) * smoothstep(0.0, 0.2, vUv.y);
+          gl_FragColor = vec4(1.0, 0.78, 0.42, falloff * 0.12);
+        }
+      `,
+    })
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.75, 4.1, 16, 1, true), coneMat)
+    cone.position.y = 2.35
+    group.add(cone)
   }
 
   // 6 dark wrought-iron vertical cage ribs around the glass!

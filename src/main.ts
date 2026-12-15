@@ -49,7 +49,12 @@ async function boot() {
 
   let targetNight = startInNight ? 1 : 0
   let worldProgress = startInNight ? 1 : 0
+  let targetRain = 0
+  let rainProgress = 0
   let autopilot = true
+  let cinematicTour = true // Effortless Cinema First! Yields cleanly on any user drag or WASD
+  let tourClock = 0
+  let capturePostcard = false
   let cameraMode: CameraMode = 0
   let usePlanar = true
   let boarded = false
@@ -77,12 +82,24 @@ async function boot() {
         audio.start()
         ui.syncWorld(targetNight === 1)
       },
-      onToggleWorld: () => toggleWorld(),
-      onTogglePilot: () => togglePilot(),
-      onToggleCamera: () => cycleCamera(),
+      onToggleWorld: () => {
+        cinematicTour = false
+        ui.syncTour(false)
+        toggleWorld()
+      },
+      onToggleRain: () => toggleRain(),
+      onToggleTour: () => toggleTour(),
+      onToggleCamera: () => {
+        cinematicTour = false
+        ui.syncTour(false)
+        cycleCamera()
+      },
       onSetReflection: (planar) => setReflection(planar),
       onToggleAudio: () => toggleAudio(),
       onHorn: () => triggerHorn(),
+      onPostcard: () => {
+        capturePostcard = true
+      },
     },
     showPerf
   )
@@ -168,9 +185,57 @@ async function boot() {
     audio.playWorldShift(targetNight === 1)
   }
 
+  function toggleRain() {
+    targetRain = targetRain === 0 ? 1 : 0
+    ui.syncRain(targetRain === 1)
+  }
+
+  function toggleTour() {
+    cinematicTour = !cinematicTour
+    if (cinematicTour) {
+      autopilot = true
+      tourClock = 0
+    }
+    ui.syncTour(cinematicTour)
+  }
+
   function togglePilot() {
     autopilot = !autopilot
-    ui.syncPilot(autopilot)
+    if (!autopilot) {
+      cinematicTour = false
+      ui.syncTour(false)
+    }
+  }
+
+  function saveGalleryPostcard() {
+    const out = document.createElement('canvas')
+    const pad = 28
+    const footerH = 74
+    out.width = canvas.width + pad * 2
+    out.height = canvas.height + pad + footerH
+    const ctx = out.getContext('2d')!
+
+    // Museum gallery cream mat frame
+    ctx.fillStyle = '#f5f0e4'
+    ctx.fillRect(0, 0, out.width, out.height)
+    ctx.drawImage(canvas, pad, pad)
+
+    // Editorial museum caption along bottom
+    ctx.fillStyle = '#1b1d22'
+    ctx.font = '600 22px Georgia, serif'
+    ctx.textAlign = 'left'
+    ctx.fillText('GRACHT — AMSTERDAM BETWEEN WORLDS', pad + 4, canvas.height + pad + 44)
+
+    ctx.fillStyle = '#6b655c'
+    ctx.font = '500 14px monospace'
+    ctx.textAlign = 'right'
+    const modeLabel = targetNight === 1 ? 'DE STERRENNACHT · 23:30' : 'KONINGSDAG · 18:45'
+    ctx.fillText(`REGULIERSGRACHT · ${modeLabel}`, out.width - pad - 4, canvas.height + pad + 43)
+
+    const link = document.createElement('a')
+    link.download = `gracht-amsterdam-${targetNight === 1 ? 'vangogh' : 'koningsdag'}.png`
+    link.href = out.toDataURL('image/png')
+    link.click()
   }
 
   function cycleCamera() {
@@ -196,7 +261,7 @@ async function boot() {
 
   function triggerHorn() {
     audio.start()
-    audio.playHorn()
+    audio.playHorn(true, true)
     dayWorld.living.scatterDucks(boatZ)
     nightWorld.living.scatterDucks(boatZ)
   }
@@ -205,7 +270,17 @@ async function boot() {
     const code = e.code
     const key = e.key.toLowerCase()
     if (code === 'KeyT' || key === 't') {
+      cinematicTour = false
+      ui.syncTour(false)
       toggleWorld()
+      return
+    }
+    if (code === 'KeyR' || key === 'r') {
+      toggleRain()
+      return
+    }
+    if (code === 'KeyG' || key === 'g') {
+      toggleTour()
       return
     }
     if (code === 'KeyP' || key === 'p') {
@@ -213,7 +288,13 @@ async function boot() {
       return
     }
     if (code === 'KeyC' || key === 'c') {
+      cinematicTour = false
+      ui.syncTour(false)
       cycleCamera()
+      return
+    }
+    if (code === 'KeyS' && !keys.has('KeyS') && autopilot) {
+      capturePostcard = true
       return
     }
     if (code === 'KeyF' || key === 'f') {
@@ -241,7 +322,8 @@ async function boot() {
     ) {
       if (autopilot && boarded) {
         autopilot = false
-        ui.syncPilot(false)
+        cinematicTour = false
+        ui.syncTour(false)
       }
       keys.add(code)
     }
@@ -253,6 +335,10 @@ async function boot() {
 
   canvas.addEventListener('pointerdown', (e) => {
     isDragging = true
+    if (cinematicTour) {
+      cinematicTour = false
+      ui.syncTour(false)
+    }
     lastPointerX = e.clientX
     lastPointerY = e.clientY
     canvas.setPointerCapture(e.pointerId)
@@ -280,7 +366,8 @@ async function boot() {
   })
 
   ui.syncWorld(targetNight === 1)
-  ui.syncPilot(autopilot)
+  ui.syncRain(false)
+  ui.syncTour(cinematicTour)
   ui.syncCamera(CAMERA_LABELS[cameraMode])
   ui.syncReflection(usePlanar)
   ui.setProgress(100, 'Amsterdam · Ready')
@@ -305,7 +392,12 @@ async function boot() {
     world.water.material.uniforms.uTime.value = elapsed
     world.water.material.uniforms.uBoatPos.value.set(boatX, 0, boatZ)
     world.water.material.uniforms.uBoatSpeed.value = boatSpeed
+    world.water.material.uniforms.uRain.value = rainProgress
     ;(world.sky.material as THREE.ShaderMaterial).uniforms.uTime.value = elapsed
+    if (world.godRayMat) {
+      world.godRayMat.uniforms.uTime.value = elapsed
+      world.godRayMat.uniforms.uRain.value = rainProgress
+    }
 
     if (!world.isNight) {
       world.sunLight.position.set(boatX - 28, 22, boatZ - 68)
@@ -377,6 +469,31 @@ async function boot() {
       worldProgress = targetNight
     }
 
+    // Smooth Amsterdam rain fade-in / fade-out
+    const rDiff = targetRain - rainProgress
+    if (Math.abs(rDiff) > 0.001) {
+      rainProgress += Math.sign(rDiff) * Math.min(Math.abs(rDiff), dt * 0.75)
+    } else {
+      rainProgress = targetRain
+    }
+
+    // Effortless Cinematic Auto-Tour: gentle steadicam gaze + automatic world showcase every 16s!
+    if (cinematicTour && boarded) {
+      tourClock += dt
+      targetLookYaw = Math.sin(tourClock * 0.24) * 0.22
+      targetLookPitch = 0.05 + Math.sin(tourClock * 0.19) * 0.06
+      // Gently reveal Van Gogh Night at 10s, then alternate every 18s
+      if (tourClock > 10 && Math.floor((tourClock - 10) / 18) !== Math.floor((tourClock - dt - 10) / 18)) {
+        toggleWorld()
+      }
+      // Alternate smoothly between Bow & Helm views so visitors see the wine/Gouda foredeck too!
+      const desiredCam: CameraMode = Math.floor(tourClock / 14) % 2 === 0 ? 0 : 1
+      if (desiredCam !== cameraMode) {
+        cameraMode = desiredCam
+        ui.syncCamera(CAMERA_LABELS[cameraMode])
+      }
+    }
+
     const centerX = canalCenterX(boatZ)
     const curveYaw = canalYawAt(boatZ)
 
@@ -432,6 +549,8 @@ async function boot() {
 
     syncBoatAndProps(dayWorld, elapsed, roll, pitch)
     syncBoatAndProps(nightWorld, elapsed, roll, pitch)
+    dayWorld.rain.update(dt, boatX, boatZ, rainProgress)
+    nightWorld.rain.update(dt, boatX, boatZ, rainProgress)
 
     lookYaw += (targetLookYaw - lookYaw) * Math.min(1, dt * 8)
     lookPitch += (targetLookPitch - lookPitch) * Math.min(1, dt * 8)
@@ -472,7 +591,12 @@ async function boot() {
     renderer.setRenderTarget(null)
     renderer.render(post.scene, post.camera)
 
-    audio.update(dt, worldProgress)
+    if (capturePostcard) {
+      capturePostcard = false
+      saveGalleryPostcard()
+    }
+
+    audio.update(dt, worldProgress, rainProgress)
 
     fpsAccum += dt
     fpsFrames++

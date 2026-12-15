@@ -8,6 +8,7 @@ import { createPlayerBoat, type PlayerBoat } from './boat'
 import { buildLivingCanal, type LivingCanal } from './life'
 import { createHDRGoldenSky, createVanGoghPanoramaSky } from '../shaders/skyShader'
 import { createCanalWater, type CanalWater } from '../shaders/waterShader'
+import { createGoldenGodRays, createRainSystem, type RainSystem } from './rain'
 
 export interface AmsterdamWorld {
   scene: THREE.Scene
@@ -15,6 +16,8 @@ export interface AmsterdamWorld {
   water: CanalWater
   playerBoat: PlayerBoat
   living: LivingCanal
+  rain: RainSystem
+  godRayMat: THREE.ShaderMaterial | null
   chunks: THREE.Group[]
   buntingMeshes: THREE.Mesh[]
   animateHouseFlags: (elapsed: number) => void
@@ -105,12 +108,26 @@ export function buildAmsterdamWorld(
   const living = buildLivingCanal(textures, isNight, bridges.bridgeZs, 9001)
   scene.add(living.group)
 
+  // Interactive 3D falling rain streaks
+  const rain = createRainSystem(isNight)
+  scene.add(rain.mesh)
+
+  // Volumetric Golden Hour diagonal sun shafts (Day world!)
+  let godRayMat: THREE.ShaderMaterial | null = null
+  if (!isNight) {
+    const rays = createGoldenGodRays()
+    godRayMat = rays.userData.godRayMat as THREE.ShaderMaterial
+    scene.add(rays)
+  }
+
   return {
     scene,
     sky,
     water,
     playerBoat,
     living,
+    rain,
+    godRayMat,
     chunks: [chunkA, chunkB, chunkC],
     buntingMeshes: bridges.buntingMeshes,
     animateHouseFlags: houses.animateFlags,

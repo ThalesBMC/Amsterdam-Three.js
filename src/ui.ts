@@ -1,11 +1,13 @@
 export interface UIHandlers {
   onBoard: () => void
   onToggleWorld: () => void
-  onTogglePilot: () => void
+  onToggleRain: () => void
+  onToggleTour: () => void
   onToggleCamera: () => void
   onSetReflection: (planar: boolean) => void
   onToggleAudio: () => void
   onHorn: () => void
+  onPostcard: () => void
 }
 
 export class GrachtUI {
@@ -15,8 +17,9 @@ export class GrachtUI {
   private clockEl = document.getElementById('clock')!
   private eraEl = document.getElementById('era')!
   private worldToggleLabel = document.getElementById('world-toggle-label')!
-  private pilotBtn = document.getElementById('btn-pilot')!
-  private pilotLabel = document.getElementById('pilot-label')!
+  private rainBtn = document.getElementById('btn-rain')!
+  private tourBtn = document.getElementById('btn-tour')!
+  private tourLabel = document.getElementById('tour-label')!
   private camLabel = document.getElementById('cam-label')!
   private audioLabel = document.getElementById('audio-label')!
   private planarBtn = document.getElementById('btn-planar')!
@@ -32,10 +35,12 @@ export class GrachtUI {
     })
 
     document.getElementById('btn-world')!.addEventListener('click', handlers.onToggleWorld)
-    this.pilotBtn.addEventListener('click', handlers.onTogglePilot)
+    this.rainBtn.addEventListener('click', handlers.onToggleRain)
+    this.tourBtn.addEventListener('click', handlers.onToggleTour)
     document.getElementById('btn-camera')!.addEventListener('click', handlers.onToggleCamera)
     document.getElementById('btn-audio')!.addEventListener('click', handlers.onToggleAudio)
     document.getElementById('btn-horn')!.addEventListener('click', handlers.onHorn)
+    document.getElementById('btn-postcard')!.addEventListener('click', handlers.onPostcard)
     this.planarBtn.addEventListener('click', () => handlers.onSetReflection(true))
     this.fastBtn.addEventListener('click', () => handlers.onSetReflection(false))
 
@@ -74,9 +79,13 @@ export class GrachtUI {
     }, 3200)
   }
 
-  public syncPilot(autopilot: boolean): void {
-    this.pilotLabel.textContent = autopilot ? 'Autopilot' : 'Manual'
-    this.pilotBtn.classList.toggle('active', !autopilot)
+  public syncRain(raining: boolean): void {
+    this.rainBtn.classList.toggle('active', raining)
+  }
+
+  public syncTour(tourActive: boolean): void {
+    this.tourBtn.classList.toggle('active', tourActive)
+    this.tourLabel.textContent = tourActive ? 'Tour On' : 'Auto-Tour'
   }
 
   public syncCamera(label: string): void {
