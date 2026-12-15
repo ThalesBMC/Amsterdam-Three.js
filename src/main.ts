@@ -52,12 +52,12 @@ async function boot() {
   let targetRain = 0
   let rainProgress = 0
   let autopilot = true
-  let cinematicTour = true // Effortless Cinema First! Yields cleanly on any user drag or WASD
+  let cinematicTour = true // Effortless Cinema First! Yields cleanly on any desktop drag or WASD
   let tourClock = 0
-  let capturePostcard = false
   let cameraMode: CameraMode = 0
   let usePlanar = true
   let boarded = false
+  const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 820
 
   let boatX = 0
   let boatZ = 0
@@ -83,8 +83,10 @@ async function boot() {
         ui.syncWorld(targetNight === 1)
       },
       onToggleWorld: () => {
-        cinematicTour = false
-        ui.syncTour(false)
+        if (!isTouchDevice) {
+          cinematicTour = false
+          ui.syncTour(false)
+        }
         toggleWorld()
       },
       onToggleRain: () => toggleRain(),
@@ -97,9 +99,6 @@ async function boot() {
       onSetReflection: (planar) => setReflection(planar),
       onToggleAudio: () => toggleAudio(),
       onHorn: () => triggerHorn(),
-      onPostcard: () => {
-        capturePostcard = true
-      },
     },
     showPerf
   )
@@ -207,37 +206,6 @@ async function boot() {
     }
   }
 
-  function saveGalleryPostcard() {
-    const out = document.createElement('canvas')
-    const pad = 28
-    const footerH = 74
-    out.width = canvas.width + pad * 2
-    out.height = canvas.height + pad + footerH
-    const ctx = out.getContext('2d')!
-
-    // Museum gallery cream mat frame
-    ctx.fillStyle = '#f5f0e4'
-    ctx.fillRect(0, 0, out.width, out.height)
-    ctx.drawImage(canvas, pad, pad)
-
-    // Editorial museum caption along bottom
-    ctx.fillStyle = '#1b1d22'
-    ctx.font = '600 22px Georgia, serif'
-    ctx.textAlign = 'left'
-    ctx.fillText('GRACHT — AMSTERDAM BETWEEN WORLDS', pad + 4, canvas.height + pad + 44)
-
-    ctx.fillStyle = '#6b655c'
-    ctx.font = '500 14px monospace'
-    ctx.textAlign = 'right'
-    const modeLabel = targetNight === 1 ? 'DE STERRENNACHT · 23:30' : 'KONINGSDAG · 18:45'
-    ctx.fillText(`REGULIERSGRACHT · ${modeLabel}`, out.width - pad - 4, canvas.height + pad + 43)
-
-    const link = document.createElement('a')
-    link.download = `gracht-amsterdam-${targetNight === 1 ? 'vangogh' : 'koningsdag'}.png`
-    link.href = out.toDataURL('image/png')
-    link.click()
-  }
-
   function cycleCamera() {
     cameraMode = ((cameraMode + 1) % 3) as CameraMode
     ui.syncCamera(CAMERA_LABELS[cameraMode])
@@ -293,10 +261,6 @@ async function boot() {
       cycleCamera()
       return
     }
-    if (code === 'KeyS' && !keys.has('KeyS') && autopilot) {
-      capturePostcard = true
-      return
-    }
     if (code === 'KeyF' || key === 'f') {
       setReflection(!usePlanar)
       return
@@ -334,6 +298,7 @@ async function boot() {
   })
 
   canvas.addEventListener('pointerdown', (e) => {
+    if (isTouchDevice) return // Mobile stays in effortless Cinematic Auto-Tour!
     isDragging = true
     if (cinematicTour) {
       cinematicTour = false
@@ -590,11 +555,6 @@ async function boot() {
     post.material.uniforms.uTime.value = elapsed
     renderer.setRenderTarget(null)
     renderer.render(post.scene, post.camera)
-
-    if (capturePostcard) {
-      capturePostcard = false
-      saveGalleryPostcard()
-    }
 
     audio.update(dt, worldProgress, rainProgress)
 

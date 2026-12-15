@@ -389,23 +389,39 @@ kbd {
   color: #ffce91;
 }
 
-@media (max-width: 900px) {
-  #guide {
-    max-width: calc(100vw - 24px);
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px 14px;
-    padding: 8px 12px;
+@media (max-width: 820px), (pointer: coarse) {
+  .desktop-only,
+  #reflections,
+  #guide kbd {
+    display: none !important;
   }
-  #reflections {
-    top: 12px;
-    right: 12px;
-    font-size: 11px;
+  #guide {
+    bottom: max(18px, env(safe-area-inset-bottom));
+    gap: 14px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 13px;
+  }
+  #top-right {
+    top: max(14px, env(safe-area-inset-top));
+    right: max(14px, env(safe-area-inset-right));
+  }
+  #author-link {
+    padding: 6px 10px;
+    font-size: 10px;
   }
   #date {
-    top: 14px;
+    top: max(14px, env(safe-area-inset-top));
+    left: max(14px, env(safe-area-inset-left));
+    padding: 6px 11px;
+    gap: 9px;
   }
   #clock {
-    font-size: 18px;
+    font-size: 15px;
+  }
+  #era {
+    font-size: 10px;
+    padding-left: 9px;
+    letter-spacing: 0.14em;
   }
 }

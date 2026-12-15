@@ -7,7 +7,6 @@ export interface UIHandlers {
   onSetReflection: (planar: boolean) => void
   onToggleAudio: () => void
   onHorn: () => void
-  onPostcard: () => void
 }
 
 export class GrachtUI {
@@ -40,7 +39,6 @@ export class GrachtUI {
     document.getElementById('btn-camera')!.addEventListener('click', handlers.onToggleCamera)
     document.getElementById('btn-audio')!.addEventListener('click', handlers.onToggleAudio)
     document.getElementById('btn-horn')!.addEventListener('click', handlers.onHorn)
-    document.getElementById('btn-postcard')!.addEventListener('click', handlers.onPostcard)
     this.planarBtn.addEventListener('click', () => handlers.onSetReflection(true))
     this.fastBtn.addEventListener('click', () => handlers.onSetReflection(false))
 
