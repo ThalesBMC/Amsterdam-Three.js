@@ -252,33 +252,38 @@ export class GrachtAudio {
       osc.stop(now + 0.75)
     }
 
-    // Playful Amsterdam Mallard duck quack-quack response!
+    // Playful, clearly audible Amsterdam Mallard duck quack-quack-quack response right after the horn!
     if (quackDucks) {
-      for (const delay of [0.22, 0.42]) {
+      for (const [delay, pitch] of [[0.52, 1.0], [0.71, 0.94], [0.89, 1.06]] as const) {
         const t = now + delay
         const qOsc = this.ctx.createOscillator()
         qOsc.type = 'sawtooth'
-        qOsc.frequency.setValueAtTime(520, t)
-        qOsc.frequency.exponentialRampToValueAtTime(340, t + 0.13)
+        qOsc.frequency.setValueAtTime(420 * pitch, t)
+        qOsc.frequency.exponentialRampToValueAtTime(240 * pitch, t + 0.14)
+
+        // Classic nasal duck formant bandpass filter sweep
         const qFlt = this.ctx.createBiquadFilter()
         qFlt.type = 'bandpass'
-        qFlt.frequency.setValueAtTime(1100, t)
-        qFlt.Q.value = 3.2
+        qFlt.frequency.setValueAtTime(1650 * pitch, t)
+        qFlt.frequency.exponentialRampToValueAtTime(980 * pitch, t + 0.14)
+        qFlt.Q.value = 2.6
+
         const qGain = this.ctx.createGain()
         qGain.gain.setValueAtTime(0.0001, t)
-        qGain.gain.linearRampToValueAtTime(0.04, t + 0.02)
-        qGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14)
+        qGain.gain.linearRampToValueAtTime(0.24, t + 0.018)
+        qGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.15)
+
         qOsc.connect(qFlt)
         qFlt.connect(qGain)
         qGain.connect(this.master)
         qOsc.start(t)
-        qOsc.stop(t + 0.16)
+        qOsc.stop(t + 0.17)
       }
     }
 
     // Distant passing canal cruiser answers back with a warm baritone toot-toot!
     if (replyFromOtherBoat) {
-      for (const delay of [0.85, 1.18]) {
+      for (const delay of [1.18, 1.50]) {
         const t = now + delay
         for (const f of [185.0, 233.08]) {
           const rOsc = this.ctx.createOscillator()
@@ -286,16 +291,16 @@ export class GrachtAudio {
           rOsc.frequency.setValueAtTime(f, t)
           const rFlt = this.ctx.createBiquadFilter()
           rFlt.type = 'lowpass'
-          rFlt.frequency.value = 420
+          rFlt.frequency.value = 460
           const rGain = this.ctx.createGain()
           rGain.gain.setValueAtTime(0.0001, t)
-          rGain.gain.linearRampToValueAtTime(0.032, t + 0.04)
-          rGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24)
+          rGain.gain.linearRampToValueAtTime(0.055, t + 0.04)
+          rGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25)
           rOsc.connect(rFlt)
           rFlt.connect(rGain)
           rGain.connect(this.master)
           rOsc.start(t)
-          rOsc.stop(t + 0.26)
+          rOsc.stop(t + 0.27)
         }
       }
     }
