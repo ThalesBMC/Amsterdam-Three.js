@@ -443,6 +443,49 @@ export function buildCanalHouses(
           group.add(crossHouse)
         }
       }
+
+      // Close the far end of each bridge cross-street with a cozy Amsterdam alleyway (steegje)
+      // backdrop building + low brick & sandstone parapet wall (muretinha) — zero empty void!
+      const endDist = HOUSE_LINE_X + 21.8
+      const alleyGroup = new THREE.Group()
+      alleyGroup.position.set(
+        cx + xSide * endDist * Math.cos(cyaw),
+        QUAY_HEIGHT + 0.02,
+        bz - xSide * endDist * Math.sin(cyaw)
+      )
+      alleyGroup.rotation.y = cyaw + (xSide === 1 ? -Math.PI * 0.5 : Math.PI * 0.5)
+
+      // Low brick & sandstone parapet wall (muretinha) framing the alley end
+      const mureta = new THREE.Mesh(boxGeo, brickMats[0])
+      mureta.scale.set(streetHalfGap * 2.1, 1.35, 0.55)
+      mureta.position.set(0, 0.675, 2.6)
+      alleyGroup.add(mureta)
+
+      const muretaCap = new THREE.Mesh(boxGeo, sandstoneMat)
+      muretaCap.scale.set(streetHalfGap * 2.15, 0.14, 0.68)
+      muretaCap.position.set(0, 1.4, 2.6)
+      alleyGroup.add(muretaCap)
+
+      // Narrow charming Amsterdam backdrop house closing the steegje vista cleanly
+      const endMatIdx = (Math.abs(bz) + (xSide > 0 ? 5 : 2)) % facadeMats.length
+      const endHouse = new THREE.Mesh(boxGeo, [
+        brickMats[facadeBrickIdx[endMatIdx]],
+        brickMats[facadeBrickIdx[endMatIdx]],
+        roofMat,
+        brickMats[facadeBrickIdx[endMatIdx]],
+        facadeMats[endMatIdx],
+        facadeMats[endMatIdx],
+      ])
+      endHouse.scale.set(streetHalfGap * 2.3, 12.6, 5.2)
+      endHouse.position.set(0, 6.3, -0.4)
+      alleyGroup.add(endHouse)
+
+      const endCornice = new THREE.Mesh(boxGeo, sandstoneMat)
+      endCornice.scale.set(streetHalfGap * 2.35, 0.28, 5.4)
+      endCornice.position.set(0, 12.7, -0.4)
+      alleyGroup.add(endCornice)
+
+      group.add(alleyGroup)
     }
   }
 

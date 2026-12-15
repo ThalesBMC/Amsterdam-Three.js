@@ -99,9 +99,11 @@ export function createVanGoghPanoramaSky(paintingTexture: THREE.Texture): THREE.
         float lon = atan(dir.x, -dir.z);
         float lat = asin(clamp(dir.y, -1.0, 1.0));
 
-        // Frame the ENTIRE Van Gogh "Starry Night" composition cleanly between the left & right canal roofs
-        // so the left stars, central swirling vortex, Venus, AND the golden crescent moon are all visible!
-        float forwardU = 0.54 + (lon / (PI * 0.62));
+        // Smooth 360-degree periodic warp (lon + 0.34*sin(lon)):
+        // - Frames the entire Starry Night swirl, stars & crescent moon right in front (lon = 0)
+        // - Matches EXACTLY at lon = +PI and lon = -PI -> ZERO vertical seam anywhere in 360°!
+        float warpedLon = lon + 0.34 * sin(lon);
+        float forwardU = 0.5 + warpedLon / PI;
         float rawU = 1.0 - abs(fract(forwardU * 0.5) * 2.0 - 1.0);
         // Smooth vertical mapping (never clamps to edge -> zero vertical streaking at top of viewport!)
         float rawV = (dir.y - 0.04) * 1.72 + 0.04;
