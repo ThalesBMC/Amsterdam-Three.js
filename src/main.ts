@@ -12,7 +12,9 @@ const CAMERA_LABELS = ['Bow', 'Helm', 'Scenic']
 
 const params = new URLSearchParams(location.search)
 const startInNight = params.get('world') === 'vangogh' || params.get('night') === '1'
-const autoBoard = params.get('auto') === '1'
+const autoBoard = params.get('auto') === '1' || params.get('record') === '1' || params.get('step') === '1'
+const recordMode = params.get('record') === '1'
+const stepMode = params.get('step') === '1'
 const showPerf = params.get('perf') === '1'
 
 async function boot() {
@@ -144,9 +146,15 @@ async function boot() {
   await yieldFrame()
   const nightWorld = buildAmsterdamWorld(textures, facadeAtlases, vanGoghTex, nightEnv, nightReflRT.texture, true)
 
-  ui.setProgress(95, 'Compiling planar reflection & oil-wave shaders…')
+  ui.setProgress(95, 'Pre-compiling both worlds & shaders…')
   await yieldFrame()
   const post = createTimeFrontPost(dayRT.texture, nightRT.texture, textures.erosionNoise)
+
+  // Pre-compile BOTH Day & Night GPU shaders during loading screen (like tokyo-platform's film.prepare!)
+  // Eliminates first-time stutter when pressing 'T' to switch worlds!
+  renderer.compile(dayWorld.scene, camera)
+  renderer.compile(nightWorld.scene, camera)
+  renderer.compile(post.scene, post.camera)
 
   function resize() {
     const w = window.innerWidth
@@ -343,6 +351,66 @@ async function boot() {
     ui.dismissVeilImmediately()
   }
 
+  // Choreographed 24s LinkedIn Showcase Recorder (?record=1) — captures 60fps WebGL + synced Web Audio!
+  if (recordMode) {
+    document.body.classList.remove('help') // Pure Cinema Mode (clean UI-free video!)
+    cinematicTour = false
+    autopilot = true
+    audio.start()
+
+    const canvasStream = canvas.captureStream(60)
+    const audioStream = audio.getAudioStream()
+    const combined = new MediaStream([
+      ...canvasStream.getVideoTracks(),
+      ...(audioStream ? audioStream.getAudioTracks() : []),
+    ])
+
+    const preferredMimes = [
+      'video/webm;codecs=h264,opus',
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/webm;codecs=vp8,opus',
+      'video/webm',
+    ]
+    const mimeType = preferredMimes.find((m) => MediaRecorder.isTypeSupported(m)) ?? 'video/webm'
+    const recorder = new MediaRecorder(combined, {
+      mimeType,
+      videoBitsPerSecond: 10_000_000,
+      audioBitsPerSecond: 192_000,
+    })
+    const chunks: Blob[] = []
+    recorder.ondataavailable = (ev) => {
+      if (ev.data.size > 0) chunks.push(ev.data)
+    }
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: mimeType })
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        ;(window as unknown as { __RECORDING_DATA_URL?: string }).__RECORDING_DATA_URL =
+          reader.result as string
+      }
+      reader.readAsDataURL(blob)
+    }
+
+    // Start recording after 0.6s warmup so first frame is 100% crisp
+    window.setTimeout(() => {
+      recorder.start(250)
+      // 4.0s: Friendly boat horn -> ducks scatter with quack-quack-quack & distant boat replies!
+      window.setTimeout(() => triggerHorn(), 4000)
+      // 6.5s: THE MONEY SHOT — Oil-paint wave sweeps into Van Gogh's Starry Night!
+      window.setTimeout(() => toggleWorld(), 6500)
+      // 12.0s: Switch to Helm View (shows teak foredeck, Delft Blue tulips, Gouda cheese & crystal wine glasses!)
+      window.setTimeout(() => {
+        cameraMode = 1
+        targetLookYaw = 0
+        targetLookPitch = -0.02
+      }, 12000)
+      // 16.5s: Gentle Amsterdam Rain fades in for the finale!
+      window.setTimeout(() => toggleRain(), 16500)
+      // 24.0s: Finish recording cleanly!
+      window.setTimeout(() => recorder.stop(), 24000)
+    }, 600)
+  }
+
   const camTarget = new THREE.Vector3()
   const mirrorTarget = new THREE.Vector3()
 
@@ -350,7 +418,8 @@ async function boot() {
     world: AmsterdamWorld,
     mainRT: THREE.WebGLRenderTarget,
     reflRT: THREE.WebGLRenderTarget,
-    elapsed: number
+    elapsed: number,
+    updateReflection = true
   ) {
     world.sky.position.set(boatX, 0, boatZ)
     world.water.mesh.position.z = boatZ
@@ -370,7 +439,7 @@ async function boot() {
       world.sunLight.target.updateMatrixWorld()
     }
 
-    if (usePlanar) {
+    if (usePlanar && updateReflection) {
       world.water.mesh.visible = false
       mirrorCamera.position.set(camera.position.x, -camera.position.y, camera.position.z)
       mirrorTarget.set(camTarget.x, -camTarget.y, camTarget.z)
@@ -416,15 +485,29 @@ async function boot() {
 
   let prevTime = performance.now()
   let elapsed = 0
+  let frameIndex = 0
   let fpsAccum = 0
   let fpsFrames = 0
   let currentFps = 60
 
-  function frame(now: number) {
-    requestAnimationFrame(frame)
-    const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) * 0.001))
-    prevTime = now
+  // Warm up BOTH render targets once before showing the first frame so 'T' has ZERO first-frame hitch!
+  renderWorld(dayWorld, dayRT, dayReflRT, 0, true)
+  renderWorld(nightWorld, nightRT, nightReflRT, 0, true)
+
+  function stepSimulation(dt: number) {
     elapsed += dt
+    frameIndex++
+
+    // Deterministic showcase choreography for ?step=1 offline 1080p 60fps capture
+    if (stepMode) {
+      if (elapsed >= 6.2 && elapsed - dt < 6.2 && targetNight === 0) toggleWorld()
+      if (elapsed >= 12.0 && elapsed - dt < 12.0) {
+        cameraMode = 1
+        targetLookYaw = 0
+        targetLookPitch = -0.02
+      }
+      if (elapsed >= 16.5 && elapsed - dt < 16.5 && targetRain === 0) toggleRain()
+    }
 
     const diff = targetNight - worldProgress
     if (Math.abs(diff) > 0.0005) {
@@ -442,16 +525,20 @@ async function boot() {
       rainProgress = targetRain
     }
 
+    // Smooth steadicam gaze during ?record=1 or ?step=1 LinkedIn showcase
+    if ((recordMode || stepMode) && boarded) {
+      targetLookYaw = Math.sin(elapsed * 0.25) * 0.16
+      targetLookPitch = cameraMode === 1 ? -0.02 + Math.sin(elapsed * 0.2) * 0.03 : 0.05 + Math.sin(elapsed * 0.18) * 0.04
+    }
+
     // Effortless Cinematic Auto-Tour: gentle steadicam gaze + automatic world showcase every 16s!
-    if (cinematicTour && boarded) {
+    if (cinematicTour && boarded && !stepMode) {
       tourClock += dt
       targetLookYaw = Math.sin(tourClock * 0.24) * 0.22
       targetLookPitch = 0.05 + Math.sin(tourClock * 0.19) * 0.06
-      // Gently reveal Van Gogh Night at 10s, then alternate every 18s
       if (tourClock > 10 && Math.floor((tourClock - 10) / 18) !== Math.floor((tourClock - dt - 10) / 18)) {
         toggleWorld()
       }
-      // Alternate smoothly between Bow & Helm views so visitors see the wine/Gouda foredeck too!
       const desiredCam: CameraMode = Math.floor(tourClock / 14) % 2 === 0 ? 0 : 1
       if (desiredCam !== cameraMode) {
         cameraMode = desiredCam
@@ -468,7 +555,6 @@ async function boot() {
       const desiredX = centerX + Math.sin(elapsed * 0.16) * 0.55
       const steerTarget = THREE.MathUtils.clamp((desiredX - boatX) * 0.28, -0.32, 0.32)
       steerAngle += (steerTarget - steerAngle) * dt * 2.5
-      // Follow the graceful Amsterdam canal S-curve naturally!
       const desiredYaw = curveYaw - steerAngle * 0.65
       boatYaw += (desiredYaw - boatYaw) * dt * 2.6
     } else {
@@ -510,7 +596,7 @@ async function boot() {
 
     const bellDay = dayWorld.living.update(dt, elapsed, boatZ, boatX)
     nightWorld.living.update(dt, elapsed, boatZ, boatX)
-    if (bellDay) audio.playBikeBell()
+    if (bellDay && !stepMode) audio.playBikeBell()
 
     syncBoatAndProps(dayWorld, elapsed, roll, pitch)
     syncBoatAndProps(nightWorld, elapsed, roll, pitch)
@@ -544,11 +630,14 @@ async function boot() {
     camera.lookAt(camTarget)
     camera.updateMatrixWorld()
 
+    // During the 2s oil-paint transition, alternate planar reflection updates between Day & Night
+    // to keep silky 60fps with zero visual difference!
+    const isTransitioning = worldProgress > 0.001 && worldProgress < 0.999
     if (worldProgress < 0.999) {
-      renderWorld(dayWorld, dayRT, dayReflRT, elapsed)
+      renderWorld(dayWorld, dayRT, dayReflRT, elapsed, !isTransitioning || frameIndex % 2 === 0)
     }
     if (worldProgress > 0.001) {
-      renderWorld(nightWorld, nightRT, nightReflRT, elapsed)
+      renderWorld(nightWorld, nightRT, nightReflRT, elapsed, !isTransitioning || frameIndex % 2 === 1)
     }
 
     post.material.uniforms.uProgress.value = worldProgress
@@ -556,7 +645,27 @@ async function boot() {
     renderer.setRenderTarget(null)
     renderer.render(post.scene, post.camera)
 
-    audio.update(dt, worldProgress, rainProgress)
+    if (!stepMode) {
+      audio.update(dt, worldProgress, rainProgress)
+    }
+  }
+
+  if (stepMode) {
+    document.body.classList.remove('help')
+    cinematicTour = false
+    autopilot = true
+    ;(window as unknown as { __STEP_FRAME?: (dt: number) => void; __READY?: boolean }).__STEP_FRAME =
+      (dt: number) => stepSimulation(dt)
+    ;(window as unknown as { __READY?: boolean }).__READY = true
+    stepSimulation(1 / 60)
+    return
+  }
+
+  function frame(now: number) {
+    requestAnimationFrame(frame)
+    const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) * 0.001))
+    prevTime = now
+    stepSimulation(dt)
 
     fpsAccum += dt
     fpsFrames++

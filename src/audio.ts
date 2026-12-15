@@ -5,6 +5,7 @@
 export class GrachtAudio {
   private ctx: AudioContext | null = null
   private master: GainNode | null = null
+  private mediaDest: MediaStreamAudioDestinationNode | null = null
   private dayGain: GainNode | null = null
   private nightGain: GainNode | null = null
   private rainGain: GainNode | null = null
@@ -31,6 +32,8 @@ export class GrachtAudio {
     this.master = this.ctx.createGain()
     this.master.gain.value = 0.001
     this.master.connect(this.ctx.destination)
+    this.mediaDest = this.ctx.createMediaStreamDestination()
+    this.master.connect(this.mediaDest)
     this.master.gain.exponentialRampToValueAtTime(0.45, this.ctx.currentTime + 1.4)
 
     // 1. Continuous gentle canal water lapping (filtered pink-ish noise with slow LFO)
@@ -124,6 +127,10 @@ export class GrachtAudio {
       g.connect(this.nightGain)
       osc.start()
     }
+  }
+
+  public getAudioStream(): MediaStream | null {
+    return this.mediaDest ? this.mediaDest.stream : null
   }
 
   public setMuted(mute: boolean): void {
